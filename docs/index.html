@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="基于 Netty 与 AI Agent 的高并发即时通讯系统 - 项目文档">
+    <title>IM-Talker - 智能即时通讯系统</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --accent: #06b6d4;
+            --bg-dark: #0f172a;
+            --bg-darker: #020617;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border: #334155;
+            --gradient-1: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
+            --gradient-2: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-darker);
+            color: var(--text-primary);
+            line-height: 1.7;
+        }
+
+        /* 导航栏 */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: var(--text-primary);
+        }
+
+        /* Hero 区域 */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 8rem 2rem 4rem;
+            background: radial-gradient(ellipse at top, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+                        radial-gradient(ellipse at bottom right, rgba(6, 182, 212, 0.1) 0%, transparent 50%),
+                        var(--bg-darker);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%236366f1' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .hero-content {
+            max-width: 900px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: fadeInUp 0.8s ease;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: var(--text-secondary);
+            margin-bottom: 2.5rem;
+            animation: fadeInUp 0.8s ease 0.2s both;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            animation: fadeInUp 0.8s ease 0.4s both;
+        }
+
+        .btn {
+            padding: 0.875rem 2rem;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1rem;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--gradient-1);
+            color: white;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-primary);
+            border: 2px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        /* 特性区域 */
+        .section {
+            padding: 6rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .section-subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-bottom: 4rem;
+            font-size: 1.125rem;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--primary);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--gradient-1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .feature-card h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .feature-card p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        /* 技术栈 */
+        .tech-stack {
+            background: var(--bg-dark);
+            border-radius: 20px;
+            padding: 3rem;
+            border: 1px solid var(--border);
+        }
+
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .tech-item {
+            text-align: center;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .tech-item:hover {
+            border-color: var(--accent);
+            transform: scale(1.05);
+        }
+
+        .tech-item h4 {
+            margin-bottom: 0.25rem;
+        }
+
+        .tech-item span {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        /* 架构图 */
+        .architecture {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 2rem;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+
+        .architecture pre {
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.875rem;
+            color: var(--accent);
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        /* API 文档 */
+        .api-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 2rem;
+        }
+
+        .api-table th,
+        .api-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .api-table th {
+            background: var(--bg-card);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .api-table td {
+            color: var(--text-secondary);
+        }
+
+        .api-method {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .api-method.post { background: rgba(34, 197, 94, 0.2); color: #22c55e; }
+        .api-method.get { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
+        .api-method.delete { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+
+        /* 快速开始 */
+        .code-block {
+            background: var(--bg-darker);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            overflow-x: auto;
+        }
+
+        .code-block code {
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.875rem;
+            color: var(--accent);
+        }
+
+        .step {
+            display: flex;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .step-number {
+            width: 40px;
+            height: 40px;
+            background: var(--gradient-1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .step-content h3 {
+            margin-bottom: 0.5rem;
+        }
+
+        .step-content p {
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 3rem 2rem;
+            border-top: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        footer a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        /* 动画 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+            
+            .hero-buttons {
+                flex-direction: column;
+            }
+            
+            .nav-links {
+                display: none;
+            }
+            
+            .section {
+                padding: 4rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <div class="nav-container">
+            <div class="logo">IM-Talker</div>
+            <ul class="nav-links">
+                <li><a href="#features">核心特性</a></li>
+                <li><a href="#tech">技术栈</a></li>
+                <li><a href="#architecture">架构</a></li>
+                <li><a href="#api">API</a></li>
+                <li><a href="#quickstart">快速开始</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h1>IM-Talker</h1>
+            <p>基于 Netty 与 AI Agent 的高并发即时通讯系统<br>融合大模型能力，实现智能交互体验</p>
+            <div class="hero-buttons">
+                <a href="https://github.com/your-username/se" class="btn btn-primary">
+                    ⭐ GitHub
+                </a>
+                <a href="#quickstart" class="btn btn-secondary">
+                    🚀 快速开始
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" id="features">
+        <h2 class="section-title">核心特性</h2>
+        <p class="section-subtitle">高性能、高并发、智能化的即时通讯解决方案</p>
+        
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3>高性能网络层</h3>
+                <p>基于 Netty 实现 WebSocket 服务端，使用 Reactor 模型，支持千级并发连接。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔒</div>
+                <h3>稳定性保障</h3>
+                <p>IdleStateHandler 心跳检测机制，自动剔除僵尸连接，Redis 缓存会话状态。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🤖</div>
+                <h3>AI 智能交互</h3>
+                <p>集成大模型 API，实现"智能面试官"功能，响应延迟控制在 500ms 以内。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📦</div>
+                <h3>自定义协议</h3>
+                <p>自研协议解决 TCP 拆包粘包问题，消息格式清晰，扩展性强。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🎨</div>
+                <h3>现代化前端</h3>
+                <p>Vue.js 3 + Vite 构建，实时通信，断线自动重连，支持指数退避。</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔧</div>
+                <h3>易于部署</h3>
+                <p>Spring Boot 一键启动，Docker 支持，配置简单，开箱即用。</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" id="tech">
+        <div class="tech-stack">
+            <h2 class="section-title">技术栈</h2>
+            <div class="tech-grid">
+                <div class="tech-item">
+                    <h4>Spring Boot</h4>
+                    <span>2.7.x</span>
+                </div>
+                <div class="tech-item">
+                    <h4>Netty</h4>
+                    <span>4.1.x</span>
+                </div>
+                <div class="tech-item">
+                    <h4>MySQL</h4>
+                    <span>8.0</span>
+                </div>
+                <div class="tech-item">
+                    <h4>Redis</h4>
+                    <span>6.0+</span>
+                </div>
+                <div class="tech-item">
+                    <h4>Vue.js</h4>
+                    <span>3.x</span>
+                </div>
+                <div class="tech-item">
+                    <h4>Vite</h4>
+                    <span>5.x</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" id="architecture">
+        <h2 class="section-title">系统架构</h2>
+        <p class="section-subtitle">清晰的分层架构，高内聚低耦合</p>
+        
+        <div class="architecture">
+<pre>
+┌─────────────┐     WebSocket     ┌─────────────────┐
+│   Vue.js    │◄─────────────────►│   Netty Server  │
+│   Client    │                   │   (Port 9000)   │
+└─────────────┘                   └────────┬────────┘
+                                           │
+                                  ┌────────▼────────┐
+                                  │  Message Router │
+                                  └────────┬────────┘
+                                           │
+                     ┌─────────────────────┼─────────────────────┐
+                     │                     │                     │
+              ┌──────▼──────┐       ┌──────▼──────┐       ┌──────▼──────┐
+              │   Session   │       │     AI      │       │   Message   │
+              │   Manager   │       │    Agent    │       │   Service   │
+              └──────┬──────┘       └──────┬──────┘       └──────┬──────┘
+                     │                     │                     │
+              ┌──────▼──────┐       ┌──────▼──────┐       ┌──────▼──────┐
+              │    Redis    │       │   LLM API   │       │    MySQL    │
+              └─────────────┘       └─────────────┘       └─────────────┘
+</pre>
+        </div>
+    </section>
+
+    <section class="section" id="api">
+        <h2 class="section-title">API 文档</h2>
+        <p class="section-subtitle">RESTful 风格接口设计</p>
+        
+        <h3 style="margin-top: 2rem; margin-bottom: 1rem;">用户接口</h3>
+        <table class="api-table">
+            <thead>
+                <tr>
+                    <th>方法</th>
+                    <th>路径</th>
+                    <th>说明</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="api-method post">POST</span></td>
+                    <td><code>/api/user/register</code></td>
+                    <td>用户注册</td>
+                </tr>
+                <tr>
+                    <td><span class="api-method post">POST</span></td>
+                    <td><code>/api/user/login</code></td>
+                    <td>用户登录</td>
+                </tr>
+                <tr>
+                    <td><span class="api-method get">GET</span></td>
+                    <td><code>/api/user/{userId}</code></td>
+                    <td>获取用户信息</td>
+                </tr>
+                <tr>
+                    <td><span class="api-method get">GET</span></td>
+                    <td><code>/api/user/list</code></td>
+                    <td>获取用户列表</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 style="margin-top: 2rem; margin-bottom: 1rem;">AI 接口</h3>
+        <table class="api-table">
+            <thead>
+                <tr>
+                    <th>方法</th>
+                    <th>路径</th>
+                    <th>说明</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="api-method post">POST</span></td>
+                    <td><code>/api/ai/session</code></td>
+                    <td>创建 AI 会话</td>
+                </tr>
+                <tr>
+                    <td><span class="api-method post">POST</span></td>
+                    <td><code>/api/ai/chat</code></td>
+                    <td>AI 对话</td>
+                </tr>
+                <tr>
+                    <td><span class="api-method delete">DELETE</span></td>
+                    <td><code>/api/ai/session/{sessionId}</code></td>
+                    <td>清除会话</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="section" id="quickstart">
+        <h2 class="section-title">快速开始</h2>
+        <p class="section-subtitle">几分钟内完成本地部署</p>
+        
+        <div class="step">
+            <div class="step-number">1</div>
+            <div class="step-content">
+                <h3>准备数据库</h3>
+                <p>创建 MySQL 数据库并执行初始化脚本</p>
+                <div class="code-block">
+                    <code>mysql -u root -p < docs/init.sql</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="step">
+            <div class="step-number">2</div>
+            <div class="step-content">
+                <h3>配置应用</h3>
+                <p>编辑 <code>im-server/src/main/resources/application.yml</code>，填写数据库和 Redis 连接信息</p>
+            </div>
+        </div>
+
+        <div class="step">
+            <div class="step-number">3</div>
+            <div class="step-content">
+                <h3>启动后端</h3>
+                <div class="code-block">
+                    <code>cd im-server && mvn spring-boot:run</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="step">
+            <div class="step-number">4</div>
+            <div class="step-content">
+                <h3>启动前端</h3>
+                <div class="code-block">
+                    <code>cd im-web && npm install && npm run dev</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="step">
+            <div class="step-number">5</div>
+            <div class="step-content">
+                <h3>访问应用</h3>
+                <p>打开浏览器访问 <a href="http://localhost:3000" style="color: var(--accent);">http://localhost:3000</a></p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p>Made with ❤️ by IM-Talker Team | MIT License</p>
+        <p style="margin-top: 0.5rem;">
+            <a href="https://github.com/your-username/se">GitHub</a>
+        </p>
+    </footer>
+
+    <script>
+        // 平滑滚动
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // 导航栏滚动效果
+        window.addEventListener('scroll', () => {
+            const nav = document.querySelector('nav');
+            if (window.scrollY > 50) {
+                nav.style.background = 'rgba(15, 23, 42, 0.98)';
+            } else {
+                nav.style.background = 'rgba(15, 23, 42, 0.9)';
+            }
+        });
+    </script>
+</body>
+</html>
