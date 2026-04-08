@@ -38,3 +38,6 @@ npm-debug.log*
 # Temp files
 *.tmp
 *.temp
+
+# Environment files
+.env
